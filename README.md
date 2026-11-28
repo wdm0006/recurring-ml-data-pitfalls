@@ -20,6 +20,7 @@ In this document, I aim to outline some of the common challenges associated with
  * [Can only email data](#can-only-email-data)
  * [Unable to dedupe across files](#unable-to-dedupe-across-files)
  * [Duplicate-delivery replays](#duplicate-delivery-replays)
+ * [Changing or reused record identifiers](#changing-or-reused-record-identifiers)
  * [Partial or truncated deliveries](#partial-or-truncated-deliveries)
  * [Late-arriving corrections and restated history](#late-arriving-corrections-and-restated-history)
  * [Silent source backfills](#silent-source-backfills)
@@ -72,6 +73,10 @@ In many cases, a customer will send a file every so often (say, daily), which ma
 ## Duplicate-Delivery Replays
 
 A provider or transport can send the same file or event batch again: a retry after a timeout, at-least-once delivery, a re-run job or a manual resend.  Unlike the overlapping files above, the whole delivery is repeated, and it is byte-identical or nearly so, so it passes every format and schema check.  Nothing errors: counts, sums and training rows are inflated, and an unusual day gets double weight.  Recurring systems are exposed because the same delivery is expected to show up again on the next run, with no human watching to notice the second copy.  A robust recurring system makes loads idempotent by keying them on file or batch identifiers and content hashes, and checks a ledger of what has already been delivered before ingesting anything. See also Quartz: [Rows or values are duplicated](https://github.com/Quartz/bad-data-guide#rows-or-values-are-duplicated).
+
+## Changing Or Reused Record Identifiers
+
+A provider can change the identifiers it uses for the same records: migrating to new IDs, reusing retired IDs for new entities, or reformatting keys with different case, zero-padding or prefixes (`00123` becomes `123`, `cust-123` becomes `CUST123`).  The dedupe logic in [Unable to Dedupe Across Files](#unable-to-dedupe-across-files) and [Duplicate-Delivery Replays](#duplicate-delivery-replays) assumes a stable key, so it fails in both directions: one entity splits into two, or two different entities merge into one.  Nothing errors, and joins and per-entity history quietly get wrong.  Recurring systems are exposed because history keyed on the old identifiers keeps accumulating, so each new delivery is matched against keys that no longer mean what they did.  A robust recurring system profiles key formats (length, case, padding, prefix) on every delivery, monitors the join rate, orphan rate and distinct-key count against history, and alerts on a sudden drop in matches or jump in new keys.  It also keeps its own surrogate keys with a mapping table from provider IDs, so a re-keying becomes a mapping update rather than a rewrite of history. See also Quartz: [Text has been converted to numbers](https://github.com/Quartz/bad-data-guide#text-has-been-converted-to-numbers).
 
 ## Partial Or Truncated Deliveries
 
