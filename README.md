@@ -13,6 +13,7 @@ In this document, I aim to outline some of the common challenges associated with
  * [Changing notation for missing values](#changing-notation-for-missing-values)
  * [Changing datetime notation](#changing-datetime-notation)
  * [Unit and scale changes in numeric fields](#unit-and-scale-changes-in-numeric-fields)
+ * [Silent change in field meaning](#silent-change-in-field-meaning)
  * [Schema and column drift](#schema-and-column-drift)
  * [File encoding and delimiter changes](#file-encoding-and-delimiter-changes)
  * [Unable to send data in event driven fashion](#unable-to-send-data-in-event-driven-fashion)
@@ -45,6 +46,10 @@ Both the timezone and the format itself of timestamps is subject to change over 
 ## Unit And Scale Changes In Numeric Fields
 
 Between deliveries, the same numeric column can silently change units, currency, scale or rounding while its name and type stay the same.  Examples might be amounts switching from cents to dollars, weights from kilograms to pounds, or counts from thousands to individual units.  The values are still valid numbers and pass type and schema checks, so the damage may show up as degraded predictions rather than an error.  A robust recurring system treats units, currency, scale and precision as part of the data contract, and compares incoming ranges against history to flag unexpected changes. See also Quartz: [Units are not specified](https://github.com/Quartz/bad-data-guide#units-are-not-specified).
+
+## Silent Change In Field Meaning
+
+A field can keep its name, type, format and units while its definition changes: "active user" gains a new criterion, "revenue" switches from gross to net, or a status code is repurposed.  Unlike unit and scale changes or schema and column drift, the meaning changes without a change in measurement units or file structure, so format, type and schema checks still pass while features and labels silently shift meaning between training and serving.  Recurring systems are exposed because later deliveries can use a different definition from the samples used to build the model.  Monitor per-field distributions and rates for unexpected shifts, compare definitions against the provider's data dictionary or changelog, and, where available, compare overlapping periods calculated under both definitions; unchanged distributions alone do not prove unchanged meaning.  Mitigate this with a versioned data contract that includes field definitions, ask the provider for change notices, and record the definition version with each delivery. See also Quartz: [Field names are ambiguous](https://github.com/Quartz/bad-data-guide#field-names-are-ambiguous).
 
 ## Schema And Column Drift
 
